@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Şirin Yumurta Zamanlayıcı 🍳</title>
+    <style>
+        :root {
+            --bg-color: #FFF9E6;
+            --primary-color: #FFB84C;
+            --accent-color: #F16767;
+            --text-color: #4A4A4A;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(255, 184, 76, 0.2);
+            text-align: center;
+            max-width: 350px;
+            width: 100%;
+            border: 4px solid var(--primary-color);
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: var(--text-color);
+        }
+
+        .egg-avatar {
+            font-size: 70px;
+            animation: bounce 2s infinite;
+            margin: 15px 0;
+            display: inline-block;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .modes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .mode-btn {
+            background: #FFF0D4;
+            border: 2px solid var(--primary-color);
+            padding: 15px 5px; /* Mobilde basması kolay olsun diye büyütüldü */
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+            color: var(--text-color);
+            transition: transform 0.1s;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .mode-btn.active {
+            background: var(--primary-color) !important;
+            color: white !important;
+            transform: scale(1.05);
+        }
+
+        .mode-btn.kayisi {
+            border-color: var(--accent-color);
+            background: #FFEAEA;
+        }
+        
+        .mode-btn.kayisi.active {
+            background: var(--accent-color) !important;
+            color: white !important;
+        }
+
+        .timer-display {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 20px 0;
+            color: var(--text-color);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .controls button {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            margin: 5px;
+            width: 130px;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .controls button:disabled {
+            background: #E0E0E0 !important;
+            color: #A0A0A0 !important;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        #reset-btn {
+            background: #DDD;
+            color: #666;
+        }
+
+        .status-text {
+            font-style: italic;
+            margin-top: 15px;
+            min-height: 20px;
+            color: #888;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Yumurta Şefi 🍳</h1>
+    <div class="egg-avatar" id="egg-pic">🥚</div>
+    
+    <div class="modes">
+        <button class="mode-btn" data-time="240" data-msg="Cıvık (Rafadan) 🥛" data-emoji="🥚">Rafadan<br>4 dk</button>
+        <button class="mode-btn kayisi" data-time="360" data-msg="Kayısı Kıvamı 🍑✨" data-emoji="🐣">Kayısı<br>6 dk</button>
+        <button class="mode-btn" data-time="540" data-msg="Katı Yumurta 🥚" data-emoji="🐔">Katı<br>9 dk</button>
+    </div>
+
+    <div class="timer-display" id="display">00:00</div>
+
+    <div class="controls">
+        <button id="start-btn" disabled>Başlat</button>
+        <button id="reset-btn">Sıfırla</button>
+    </div>
+
+    <div class="status-text" id="status">Lütfen bir kıvam seçin! 👇</div>
+</div>
+
+<script>
+    let countdown;
+    let timeLeft = 0; 
+    let totalTime = 0;
+    let isRunning = false;
+    let currentStatus = "Lütfen bir kıvam seçin! 👇";
+    let currentEmoji = "🥚";
+
+    const display = document.getElementById('display');
+    const startBtn = document.getElementById('start-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const statusText = document.getElementById('status');
+    const eggPic = document.getElementById('egg-pic');
+    const modeButtons = document.querySelectorAll('.mode-btn');
+
+    // Mobil dokunmatik koruması ve standart tıklama eşleştirmesi
+    function addMobileFriendlyListener(element, callback) {
+        element.addEventListener('click', function(e) {
+            e.preventDefault();
+            callback.call(this, e);
+        });
+    }
+
+    function updateDisplay(seconds) {
+        const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const secs = (seconds % 60).toString().padStart(2, '0');
+        display.textContent = `${mins}:${secs}`;
+    }
+
+    // Kıvam butonlarını dinle
+    modeButtons.forEach(button => {
+        addMobileFriendlyListener(button, function() {
+            if (isRunning) toggleTimer();
+
+            timeLeft = parseInt(this.getAttribute('data-time'));
+            totalTime = timeLeft;
+            currentStatus = this.getAttribute('data-msg');
+            currentEmoji = this.getAttribute('data-emoji');
+
+            eggPic.textContent = "🥚"; 
+            updateDisplay(timeLeft);
+            statusText.textContent = currentStatus;
+            
+            startBtn.disabled = false;
+
+            modeButtons.forEach(btn => btn.classList.remove('active'));
+            this.classList.add('active');
+        });
+    });
+
+    function toggleTimer() {
+        if (timeLeft <= 0) return;
+
+        if (isRunning) {
+            clearInterval(countdown);
+            startBtn.textContent = 'Devam Et';
+            startBtn.style.background = '#FFB84C';
+            isRunning = false;
+        } else {
+            isRunning = true;
+            startBtn.textContent = 'Durdur';
+            startBtn.style.background = '#F16767';
+            
+            countdown = setInterval(() => {
+                timeLeft--;
+                updateDisplay(timeLeft);
+
+                if (timeLeft <= 0) {
+                    clearInterval(countdown);
+                    isRunning = false;
+                    startBtn.textContent = 'Başlat';
+                    startBtn.style.background = '#FFB84C';
+                    startBtn.disabled = true;
+                    eggPic.textContent = currentEmoji; 
+                    statusText.textContent = "Yumurtan Hazır! Afiyet olsun! 🎉😋";
+                    
+                    if (navigator.vibrate) navigator.vibrate([500, 200, 500]);
+                    alert("Süre doldu! Yumurtanı hemen soğuk suya al! 🍳");
+                }
+            }, 1000);
+        }
+    }
+
+    function resetTimer() {
+        clearInterval(countdown);
+        isRunning = false;
+        timeLeft = totalTime;
+        updateDisplay(timeLeft);
+        
+        if (totalTime > 0) {
+            startBtn.textContent = 'Başlat';
+            startBtn.style.background = '#FFB84C';
+            startBtn.disabled = false;
+            statusText.textContent = currentStatus;
+        } else {
+            startBtn.textContent = 'Başlat';
+            startBtn.disabled = true;
+            statusText.textContent = "Lütfen bir kıvam seçin! 👇";
+        }
+        eggPic.textContent = "🥚";
+    }
+
+    // Kontrol butonlarını dinle
+    addMobileFriendlyListener(startBtn, toggleTimer);
+    addMobileFriendlyListener(resetBtn, resetTimer);
+</script>
+
+</body>
+</html>
